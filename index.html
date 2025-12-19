@@ -1,0 +1,286 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Moataz Tomb of the Mask</title>
+
+<style>
+body{
+  margin:0;
+  background:black;
+  font-family:Arial;
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+#menu,#end{text-align:center;}
+#menu h1{color:cyan;margin-bottom:30px;}
+
+button{
+  padding:15px 40px;
+  font-size:20px;
+  background:cyan;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+/* LEVEL TEXT */
+#levelText{
+  text-align:center;
+  font-size:20px;
+  color:gold;
+  margin-bottom:8px;
+  font-weight:bold;
+}
+
+/* GAME */
+#game{
+  display:none;
+  grid-template-columns:repeat(7,40px);
+  grid-template-rows:repeat(10,40px);
+  gap:2px;
+}
+
+.cell{
+  width:40px;
+  height:40px;
+  background:#111;
+  position:relative;
+}
+
+.wall{background:#333;}
+
+/* PLAYER */
+.player{
+  background:cyan;
+  border-radius:50%;
+}
+.player::before,.player::after{
+  content:"";
+  position:absolute;
+  top:12px;
+  width:6px;
+  height:6px;
+  background:black;
+  border-radius:50%;
+}
+.player::before{left:10px;}
+.player::after{right:10px;}
+
+/* ZOMBIE */
+.enemy{
+  background:#4CAF50;
+  border-radius:50% 50% 40% 40%;
+}
+.enemy::before,.enemy::after{
+  content:"";
+  position:absolute;
+  top:10px;
+  width:6px;
+  height:6px;
+  background:black;
+  border-radius:50%;
+}
+.enemy::before{left:8px;}
+.enemy::after{right:8px;}
+.enemy span{
+  position:absolute;
+  bottom:6px;
+  left:10px;
+  width:20px;
+  height:6px;
+  background:#222;
+  border-radius:3px;
+}
+
+/* TRAPS */
+.bomb::after{
+  content:"💣";
+  position:absolute;
+  inset:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:24px;
+}
+.spring::after{
+  content:"🌸";
+  position:absolute;
+  inset:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:24px;
+}
+
+/* GATE */
+.gate{
+  background:linear-gradient(to top,#663300,#ffcc66);
+  border-radius:20px 20px 5px 5px;
+  box-shadow:0 0 10px gold;
+}
+
+/* CONTROLS */
+#controls{
+  display:none;
+  margin-top:15px;
+  text-align:center;
+}
+.ctrl-btn{
+  width:60px;
+  height:60px;
+  margin:5px;
+  font-size:24px;
+  background:#222;
+  color:white;
+  border:2px solid cyan;
+  border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+<div id="menu">
+  <h1>Moataz Tomb of the Mask</h1>
+  <button onclick="startGame()">PLAY</button>
+</div>
+
+<div>
+  <div id="levelText">LEVEL 1</div>
+  <div id="game"></div>
+
+  <div id="controls">
+    <div><button class="ctrl-btn" onclick="move(0,-1)">⬆</button></div>
+    <div>
+      <button class="ctrl-btn" onclick="move(-1,0)">⬅</button>
+      <button class="ctrl-btn" onclick="move(1,0)">➡</button>
+    </div>
+    <div><button class="ctrl-btn" onclick="move(0,1)">⬇</button></div>
+  </div>
+</div>
+
+<!-- END -->
+<div id="end" style="display:none;">
+  <h1 style="color:gold;">🎉 لقد أنهيت اللعبة</h1>
+  <p>مبارك لك</p>
+  <p>صانع اللعبة: <b>معتز حمد رمضان</b></p>
+  <button onclick="backToMenu()">العودة للقائمة</button>
+</div>
+
+<script>
+let level=1;
+let map,player,enemies=[];
+const game=document.getElementById("game");
+const menu=document.getElementById("menu");
+const end=document.getElementById("end");
+const controls=document.getElementById("controls");
+const levelText=document.getElementById("levelText");
+
+/* GENERATE LEVEL */
+function generateLevel(lv){
+  const w=7,h=10;
+  let g=Array.from({length:h},()=>Array(w).fill("."));
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      if(x===0||y===0||x===w-1||y===h-1) g[y][x]="#";
+      else if(Math.random()<lv*0.01) g[y][x]="#";
+      else if(Math.random()<0.05) g[y][x]="B";
+      else if(Math.random()<0.05) g[y][x]="S";
+    }
+  }
+  g[1][1]="P";
+  g[h-2][w-2]="G";
+  enemies=[{x:w-2,y:1}];
+  return g.map(r=>r.join(""));
+}
+
+function startGame(){
+  level=1;
+  menu.style.display="none";
+  end.style.display="none";
+  game.style.display="grid";
+  controls.style.display="block";
+  levelText.style.display="block";
+  loadLevel();
+}
+
+function loadLevel(){
+  levelText.textContent="LEVEL "+level;
+  map=generateLevel(level);
+  map.forEach((r,y)=>[...r].forEach((c,x)=>{
+    if(c==="P") player={x,y};
+  }));
+  draw();
+}
+
+function draw(){
+  game.innerHTML="";
+  map.forEach((r,y)=>{
+    [...r].forEach((c,x)=>{
+      const d=document.createElement("div");
+      d.className="cell";
+      if(c==="#") d.classList.add("wall");
+      if(c==="B") d.classList.add("bomb");
+      if(c==="S") d.classList.add("spring");
+      if(c==="G") d.classList.add("gate");
+      enemies.forEach(e=>{
+        if(e.x===x&&e.y===y){
+          d.classList.add("enemy");
+          d.innerHTML="<span></span>";
+        }
+      });
+      if(player.x===x&&player.y===y) d.classList.add("player");
+      game.appendChild(d);
+    });
+  });
+}
+
+function move(dx,dy){
+  let x=player.x+dx,y=player.y+dy;
+  if(map[y][x]==="#") return;
+  if(map[y][x]==="B"||map[y][x]==="S") return lose();
+  if(map[y][x]==="G") return win();
+  player={x,y};
+  draw();
+}
+
+/* ZOMBIES CHASE */
+setInterval(()=>{
+  enemies.forEach(e=>{
+    let dx=player.x>e.x?1:player.x<e.x?-1:0;
+    let dy=player.y>e.y?1:player.y<e.y?-1:0;
+    if(map[e.y+dy][e.x+dx]!=="#"){e.x+=dx;e.y+=dy;}
+    if(e.x===player.x&&e.y===player.y) lose();
+  });
+  draw();
+},600);
+
+function win(){
+  level++;
+  if(level>50){
+    game.style.display="none";
+    controls.style.display="none";
+    levelText.style.display="none";
+    end.style.display="block";
+  } else loadLevel();
+}
+
+function lose(){
+  alert("☠ خسرت!");
+  loadLevel();
+}
+
+function backToMenu(){
+  end.style.display="none";
+  menu.style.display="block";
+}
+</script>
+
+</body>
+</html>
